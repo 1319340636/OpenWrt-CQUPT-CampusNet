@@ -1,7 +1,7 @@
 module("luci.controller.campusnet", package.seeall)
 
 function index()
- entry({"admin","services","campusnet"},template("campusnet"),"校园网认证",60).dependent=false
+ entry({"admin","services","campusnet"},template("campusnet"),"重邮校园网聚合",60).dependent=false
  entry({"admin","services","campusnet","api"},post("action_api")).leaf=true
 end
 

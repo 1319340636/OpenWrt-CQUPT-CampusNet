@@ -1,8 +1,12 @@
-# OpenWrt-CampusNet
+# 重邮校园网聚合插件 · CQUPT CampusNet
+
+重庆邮电大学校园网多线路聚合插件，基于 OpenWrt 实现自动认证、掉线重连、负载均衡与 CAKE 下载队列管理，支持最多 20 条线路。
+
+> 本项目由个人独立开发，非重庆邮电大学官方项目，与学校无隶属关系。
 
 在 LuCI 里管理校园网认证、虚拟线路和下载队列。适用于已有 MWAN3 配置、使用兼容 Dr.COM Web Portal 的 BleachWrt x86_64 环境。请仅在获准管理的网络、账号和线路范围内使用，遵守校园网的终端数与并发限制。
 
-**v0.10.0 预发布** 支持 1 个固定主接口和最多 19 个 MACVLAN 接口。20 条是软件管理上限。验证范围包括界面模拟、线路映射、规则生成和 IPK 构建，尚无 20 条实线同时运行的结果。升级不会自动增加线路。
+**v0.10.1 预发布** 支持 1 个固定主接口和最多 19 个 MACVLAN 接口。20 条是软件管理上限。验证范围包括界面模拟、线路映射、规则生成和 IPK 构建，尚无 20 条实线同时运行的结果。升级不会自动增加线路。
 
 下载源码后可直接打开 [preview.html](preview.html) 查看模拟界面。只用虚构数据体验，勿填写真实密码。
 
@@ -43,7 +47,7 @@ python3 build.py --portal 192.0.2.1 --lan 198.51.100.0/24
 在维护窗口操作。先备份 network、firewall、mwan3、rc.local、已有插件配置及私有凭据目录，妥善保管离线副本。将自行构建的 IPK 传到路由器 /tmp 后执行：
 
 ~~~sh
-opkg install /tmp/luci-app-campusnet_0.10.0-1_x86_64.ipk
+opkg install /tmp/luci-app-campusnet_0.10.1-1_x86_64.ipk
 /etc/init.d/campusnet enable
 /etc/init.d/campusnet restart
 /usr/libexec/campusnet status
@@ -55,7 +59,7 @@ opkg install /tmp/luci-app-campusnet_0.10.0-1_x86_64.ipk
 test -e /etc/campusnet.lines || printf '%s' 'wan:0' > /etc/campusnet.lines
 ~~~
 
-打开「服务 → 校园网认证」。核对 eth2，编辑账号、密码与服务商，确认登录须知后保存。自动重连可单独关闭。添加线路时优先使用最小空闲编号。主接口保留，删除虚拟线路会中断该线路连接。网络重载可能导致其他线路短暂波动。修改后检查 mwan3 status 和实际出网情况。
+打开「服务 → 重邮校园网聚合」。核对 eth2，编辑账号、密码与服务商，确认登录须知后保存。自动重连可单独关闭。添加线路时优先使用最小空闲编号。主接口保留，删除虚拟线路会中断该线路连接。网络重载可能导致其他线路短暂波动。修改后检查 mwan3 status 和实际出网情况。
 
 ## 延迟和性能
 

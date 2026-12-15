@@ -34,17 +34,17 @@ def pack(files):
             tar.addfile(info,io.BytesIO(data))
     return buf.getvalue()
 control=b"""Package: luci-app-campusnet
-Version: 0.10.0-1
+Version: 0.10.1-1
 Architecture: x86_64
 Depends: luci-base, luci-compat, curl, mwan3, jsonfilter, ubus, python3, node, luci-lib-jsonc, luci-lib-nixio, kmod-macvlan, ca-bundle, kmod-ifb, kmod-sched-core, kmod-sched-cake, iptables-mod-extra, tc-tiny
 Section: luci
 Maintainer: Local
-Description: Campus portal route selector for 1 to 20 WANs
+Description: CQUPT CampusNet - LuCI multi-WAN manager for 1 to 20 lines
 """
 root=base/'root'
 files=[(p.relative_to(root).as_posix(),p.read_bytes().replace(b'\r\n',b'\n'),0o755 if p.name=="campusnet" else 0o644) for p in sorted(root.rglob('*')) if p.is_file()]
 assert len(files)==10
-out=base.parent/'luci-app-campusnet_0.10.0-1_x86_64.ipk'
+out=base.parent/'luci-app-campusnet_0.10.1-1_x86_64.ipk'
 out.write_bytes(pack([('debian-binary',b'2.0\n',0o644),('control.tar.gz',pack([('control',control,0o644)]),0o644),('data.tar.gz',pack([("usr/lib/campusnet/",b"",0o755)]+files),0o644)]))
 with tarfile.open(out) as pkg:
     with tarfile.open(fileobj=pkg.extractfile('./data.tar.gz')) as data:

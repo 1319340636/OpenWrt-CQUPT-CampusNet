@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "esbuild": "^0.25.10",
+    "jsdom": "^22.1.0"
+  }
+}

@@ -1,0 +1,18 @@
+const {JSDOM}=require('../portal/node_modules/jsdom'),fs=require('fs'),assert=require('assert/strict')
+const dom=new JSDOM(fs.readFileSync(process.argv[2]||'preview.html','utf8'),{runScripts:'dangerously',url:'https://example.invalid/',beforeParse(w){w.confirm=()=>true;w.HTMLElement.prototype.scrollIntoView=()=>{}}})
+const d=dom.window.document,e=id=>d.getElementById(id),wait=()=>new Promise(r=>setTimeout(r,30))
+async function add(i){
+ e('add').click();e('carrier').value='3';e('newUser').value='example'+i;e('newPass').value='dummy';e('newConsent').checked=true;e('create').click();await wait()
+}
+;(async()=>{await wait()
+for(let i=5;i<20;i++)await add(i)
+const rows=()=>Array.from(d.querySelectorAll('#cl tr')).filter(r=>r.textContent.includes('vth')||r.textContent.includes('eth2'))
+console.log(e('limit').textContent,rows().length)
+assert(e('add').disabled && rows().length===20)
+assert(rows()[19].textContent.includes('vth18'))
+assert(!rows()[0].querySelector('.remove'))
+rows()[11].querySelector('.remove').click();await wait()
+assert(rows().length===19 && !e('add').disabled)
+await add(21);assert(rows()[11].textContent.includes('vth10') && rows().length===20)
+console.log('PASS add 20, protect main, delete and refill vth10')
+})().catch(err=>{console.error(err);process.exitCode=1}).finally(()=>dom.window.close())

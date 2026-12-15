@@ -1,0 +1,87 @@
+#!/bin/sh
+set -eu
+dir=/tmp/campusnet-luci
+umask 077
+mkdir -p "$dir"
+portal=192.0.2.1
+pref=951
+# Discover each logical WAN and its current device and IPv4 policy table.
+inventory(){
+ rules=$(ip -4 rule)
+ mwan3 interfaces 2>/dev/null | awk '$1=="interface" && $2~/^[a-zA-Z0-9_]+$/ {print $2,$4}' |
+ while read -r name status; do
+  dev=$(ubus call "network.interface.$name" status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null || :)
+  case "$dev" in ''|lo|br-lan|*[!a-zA-Z0-9_.-]*) continue;; esac
+  table=$(echo "$rules" | awk -v d="$dev" '$2=="from" && $3=="all" && $4=="iif" && $5==d && $6=="lookup" && $7~/^[1-9][0-9]*$/ && $7<253 {print $7;exit}')
+  [ -n "$table" ] || table=0
+  addr=$(ip -4 -o addr show dev "$dev" 2>/dev/null | awk '$3=="inet"{split($4,a,"/"); print a[1];exit}')
+  echo "line $name $dev $table ${addr:--} $status"
+ done
+}
+resolve(){
+ record=$(inventory | awk -v n="$1" '$2==n {print $3,$4;exit}')
+ [ -n "$record" ] || { echo invalid; exit 1; }
+ dev=${record% *}
+ table=${record#* }
+}
+if [ "$1" = status ]; then
+ inventory
+ if [ -f "$dir/state" ] && read -r source tab id < "$dir/state" && ip -4 rule | grep -q "^$pref:"; then
+  echo "selected $source $tab"
+ fi
+ exit 0
+fi
+if [ "$1" = probe ]; then
+ resolve "$2"
+ d=$dev
+ page=$(curl -4 -fsS --interface "$d" -m 4 "http://$portal/" 2>/dev/null || :)
+ case "$page" in
+  *'Dr.COMWebLoginID_1.htm-->'*) echo authenticated;;
+  *'Dr.COMWebLoginID_0.htm-->'*) echo unauthenticated;;
+  *) echo unknown;;
+ esac
+ curl -4 -s --interface "$d" -m 6 -o /dev/null -w '%{http_code}' https://www.baidu.com/ || :
+ exit 0
+fi
+mkdir "$dir/lock" 2>/dev/null || { echo busy; exit 1; }
+trap 'rmdir "$dir/lock"' EXIT
+fail(){ echo "$1"; exit 1; }
+rule(){
+ ip -4 rule "$1" pref "$pref" from "$source/32" to "$portal/32" iif br-lan lookup "$tab"
+}
+release(){
+ if ip -4 rule | grep -q "^$pref:"; then rule del || fail conflict; fi
+ rm -f "$dir/state"
+}
+if [ "$1" = expire ]; then
+ [ -f "$dir/state" ] || exit 0
+ read -r source tab id < "$dir/state"
+ [ "$id" != "$2" ] || release
+ exit 0
+fi
+client=$2
+echo "$client" | awk -F. 'NF==4 && $1==198 && $2==51 && $3==100 && $4~/^[0-9]+$/ && $4>0 && $4<255{ok=1} END{exit !ok}' || fail lan
+ip -4 route get "$client" | grep -q 'dev br-lan ' || fail lan
+case "$1" in
+ select)
+  resolve "$3"
+  [ "$table" != 0 ] || fail mapping
+  ip -4 route show table "$table" | awk -v d="$dev" '$1=="default"{for(i=2;i<NF;i++)if($i=="dev" && $(i+1)==d)ok=1} END{exit !ok}' || fail mapping
+  command -v nohup >/dev/null || fail timer;;
+ clear) ;;
+ *) fail invalid;;
+esac
+if [ -f "$dir/state" ]; then
+ read -r source tab id < "$dir/state"
+ [ "$source" = "$client" ] || fail busy
+ release
+fi
+[ "$1" != clear ] || { echo ok; exit 0; }
+ip -4 rule | grep -q "^$pref:" && fail conflict
+source=$client
+tab=$table
+id=$(cat /proc/sys/kernel/random/uuid)
+echo "$source $tab $id" > "$dir/state"
+rule add || { rm -f "$dir/state"; fail failed; }
+nohup sh -c 'sleep 1200; until "$1" expire "$2"; do sleep 5; done' sh "$0" "$id" </dev/null >/dev/null 2>&1 &
+echo ok
